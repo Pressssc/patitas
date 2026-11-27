@@ -1,6 +1,6 @@
-const Recepcion = require("./Recepcion");
-const RegistroClinico = require("./RegistroClinico");
-const Editor = require("./Editor");
+const Recepcion = require("./dominio/Recepcion");
+const RegistroClinico = require("./dominio/RegistroClinico");
+const Editor = require("./dominio/Editor");
 
 const turnos = [
     { mascota: "Toby", horaLlegada: 480, tipo: "General", motivo: "Control de vacunas" },
@@ -44,8 +44,7 @@ function simular(alTerminar) {
         !recepcion.estaVacia() ||
         turnoActual !== null
     ) {
-
-        // resgistrar mascotas
+        // Registrar llegadas
 
         while (
             siguienteLlegada < turnos.length &&
@@ -55,7 +54,7 @@ function simular(alTerminar) {
             siguienteLlegada++;
         }
 
-        // Ffinalizar atencion
+        // Finalizar la atención anterior
 
         if (turnoActual !== null && tiempo >= consultorioLibre) {
             if (alTerminar) {
@@ -65,7 +64,7 @@ function simular(alTerminar) {
             turnoActual = null;
         }
 
-        // atenedr cuando este libre
+        // Atender a la siguiente mascota
 
         if (turnoActual === null && !recepcion.estaVacia()) {
             turnoActual = recepcion.llamarSiguiente();
@@ -90,7 +89,7 @@ function simular(alTerminar) {
             consultorioLibre = tiempo + 20;
         }
 
-        // pasar evento
+        // Avanzar al siguiente evento
 
         let siguienteEvento = Infinity;
 
@@ -128,62 +127,69 @@ function simular(alTerminar) {
     }
 }
 
-const registro = new RegistroClinico();
-const editor = new Editor(registro);
+// Ejecutar directamente la simulación del día 2
 
-let errorSimulado = false;
+if (require.main === module) {
+    const registro = new RegistroClinico();
+    const editor = new Editor(registro);
 
-function registrarAtencion(turno, tiempo) {
-    const atencion = {
-        fecha: "Sábado",
-        motivo: turno.motivo,
-        horaFinal: convertirHora(tiempo),
-        veterinario: "Sin asignar",
-        costo: null
-    };
+    let errorSimulado = false;
 
-    if (!errorSimulado) {
-        console.log("\nRegistrando atención en mascota equivocada");
+    function registrarAtencion(turno, tiempo) {
+        const atencion = {
+            fecha: "Sábado",
+            motivo: turno.motivo,
+            horaFinal: convertirHora(tiempo),
+            veterinario: "Sin asignar",
+            costo: null
+        };
 
-        editor.agregar("Max", atencion);
+        if (!errorSimulado) {
+            console.log("\nRegistrando atención en mascota equivocada");
 
-        console.log("Error detectado. Deshaciendo registro");
+            editor.agregar("Max", atencion);
 
-        editor.deshacer();
+            console.log("Error detectado. Deshaciendo registro");
 
-        console.log("Registrando atención correctamente");
+            editor.deshacer();
 
-        errorSimulado = true;
+            console.log("Registrando atención correctamente");
+
+            errorSimulado = true;
+        }
+
+        editor.agregar(turno.mascota, atencion);
     }
 
-    editor.agregar(turno.mascota, atencion);
+    simular(registrarAtencion);
+
+    console.log("\n=== HISTORIALES ACTUALIZADOS ===");
+
+    let totalAtenciones = 0;
+
+    for (const mascota in registro.historiales) {
+        const historial = registro.historiales[mascota];
+
+        console.log("\nMascota:", mascota);
+
+        historial.recorrer(function(atencion) {
+            console.log("Motivo:", atencion.motivo);
+            console.log("Hora final:", atencion.horaFinal);
+        });
+
+        console.log("Atenciones:", historial.obtenerTamanio());
+
+        totalAtenciones += historial.obtenerTamanio();
+    }
+
+    console.log("\nTotal de atenciones registradas:", totalAtenciones);
+
+    const recepcionVacia = new Recepcion();
+
+    recepcionVacia.llamarSiguiente();
 }
 
-simular(registrarAtencion);
-
-console.log("\n=== HISTORIALES ACTUALIZADOS ===");
-
-let totalAtenciones = 0;
-
-for (const mascota in registro.historiales) {
-    const historial = registro.historiales[mascota];
-
-    console.log("\nMascota:", mascota);
-
-    historial.recorrer(function(atencion) {
-        console.log("Motivo:", atencion.motivo);
-        console.log("Hora final:", atencion.horaFinal);
-    });
-
-    console.log("Atenciones:", historial.obtenerTamanio());
-
-    totalAtenciones += historial.obtenerTamanio();
-}
-
-console.log("\nTotal de atenciones registradas:", totalAtenciones);
-
-// valida sala de espera vacia
-
-const recepcionVacia = new Recepcion();
-
-recepcionVacia.llamarSiguiente();
+module.exports = {
+    simular,
+    convertirHora
+};
